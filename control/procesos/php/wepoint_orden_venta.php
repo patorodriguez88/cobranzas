@@ -103,7 +103,7 @@ function crearServicioCaddy($mysqli, $venta, $detalle, $idVenta, $nroOrdenVenta)
         "Dni" => "223334434",
         "EnviarMail" => true,
         "Mail" => "prodriguez@caddy.com.ar",
-        "Telefono" => $venta["Celular"] ?? "",
+        "Telefono" => telefonoCliente($venta),
         "Cantidad" => 1,
         "Servicio" => 3,
         "ValorDeclarado" => (string)($venta["Total"] ?? "0"),
@@ -255,6 +255,24 @@ function enviarServicioCaddy($baseUrl, $token, $payload)
     return $data;
 }
 
+// Teléfono a mandar a Wepoint/Caddy. Muchos clientes tienen el Celular vacío o incompleto
+// ("351", "60  -") y el número real en Telefono: se toma el primero que tenga al menos 8
+// dígitos (y no sean todos ceros), y se manda solo con dígitos.
+function telefonoCliente($cliente)
+{
+    $primeroNoVacio = '';
+    foreach (['Celular', 'Telefono'] as $campo) {
+        $digitos = preg_replace('/\D/', '', (string)($cliente[$campo] ?? ''));
+        if (strlen($digitos) >= 8 && trim($digitos, '0') !== '') {
+            return $digitos;
+        }
+        if ($primeroNoVacio === '' && $digitos !== '') {
+            $primeroNoVacio = $digitos;
+        }
+    }
+    return $primeroNoVacio;
+}
+
 function crearClienteWepointSiNoExiste($mysqli, $cliente, $token)
 {
     $idClienteLocal = isset($cliente['idCliente']) ? (int)$cliente['idCliente'] : 0;
@@ -270,7 +288,7 @@ function crearClienteWepointSiNoExiste($mysqli, $cliente, $token)
 
     $payloadCliente = [
         "nombre" => $cliente['RazonSocial'] ?? '',
-        "telefono" => $cliente['Celular'] ?? '',
+        "telefono" => telefonoCliente($cliente),
         "email" => "",
         "direccion" => $cliente['Direccion'] ?? '',
         "provincia" => "Cordoba",
@@ -519,6 +537,7 @@ $sqlVenta = "SELECT
         C.id AS idCliente,
         C.RazonSocial,
         C.Celular,
+        C.Telefono,
         C.Direccion,
         C.Ciudad,
         C.Ncliente,
@@ -684,7 +703,7 @@ $payload = [
     "id_cliente" => (string)$idClienteWepoint,
     "destinatario" => [
         "nombre" => $venta['RazonSocial'] ?? '',
-        "telefono" => $venta['Celular'] ?? '',
+        "telefono" => telefonoCliente($venta),
         "email" => '',
         "direccion" => $venta['Direccion'] ?? '',
         "provincia" => "Cordoba",
